@@ -1,0 +1,125 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h2 class="mb-1">{{ quiz.title }}</h2>
+        <p class="text-muted mb-0">Answer all questions and submit before time runs out.</p>
+    </div>
+    <div class="text-end">
+        <div class="fw-bold fs-5 text-danger">Time Left</div>
+        <div id="timer" class="fw-bold fs-3 text-danger">00:00</div>
+    </div>
+</div>
+
+<form method="post" action="{% url 'submit_quiz' %}" id="quizForm">
+    {% csrf_token %}
+    <input type="hidden" name="quiz_id" value="{{ quiz.id }}">
+
+    <div class="mb-3">
+        <div class="badge bg-secondary">Total Questions: {{ total_questions }}</div>
+        <div class="small text-muted mt-1">Progress: Question 1 of {{ total_questions }}</div>
+    </div>
+
+    {% for question in questions %}
+    <div class="card mb-3 shadow-sm">
+        <div class="card-body">
+            <h5 class="card-title">Question {{ forloop.counter }} of {{ total_questions }}</h5>
+            <p class="card-text">{{ question.question_text }}</p>
+
+            <div class="list-group question-group" data-question-id="{{ question.id }}">
+                <label class="list-group-item list-group-item-action option-label" data-question="{{ question.id }}">
+                    <input class="form-check-input me-2 option-input" type="radio" name="question_{{ question.id }}" value="a">
+                    A. {{ question.option_a }}
+                </label>
+                <label class="list-group-item list-group-item-action option-label" data-question="{{ question.id }}">
+                    <input class="form-check-input me-2 option-input" type="radio" name="question_{{ question.id }}" value="b">
+                    B. {{ question.option_b }}
+                </label>
+                <label class="list-group-item list-group-item-action option-label" data-question="{{ question.id }}">
+                    <input class="form-check-input me-2 option-input" type="radio" name="question_{{ question.id }}" value="c">
+                    C. {{ question.option_c }}
+                </label>
+                <label class="list-group-item list-group-item-action option-label" data-question="{{ question.id }}">
+                    <input class="form-check-input me-2 option-input" type="radio" name="question_{{ question.id }}" value="d">
+                    D. {{ question.option_d }}
+                </label>
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+
+    <button type="submit" class="btn btn-success btn-lg">Submit Quiz</button>
+</form>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    const quizForm = document.getElementById('quizForm');
+    const timerElement = document.getElementById('timer');
+    const timeLimitSeconds = parseInt('{{ quiz.time_limit_seconds }}', 10);
+    let timeLeft = isNaN(timeLimitSeconds) ? 300 : timeLimitSeconds;
+    let quizSubmitted = false;
+
+    function formatTime(totalSeconds) {
+        const minutes = Math.floor(totalSeconds / 60);
+        const seconds = totalSeconds % 60;
+        return String(minutes).padStart(2, '0') + ':' + String(seconds).padStart(2, '0');
+    }
+
+    function updateTimerStyle() {
+        timerElement.classList.remove('text-warning', 'text-danger');
+        timerElement.style.animation = '';
+
+        if (timeLeft < 30) {
+            timerElement.classList.add('text-danger');
+            timerElement.style.animation = 'blink 1s step-start infinite';
+        } else if (timeLeft < 60) {
+            timerElement.classList.add('text-danger');
+        }
+    }
+
+    timerElement.textContent = formatTime(timeLeft);
+    updateTimerStyle();
+
+    const timerInterval = setInterval(() => {
+        timeLeft -= 1;
+        timerElement.textContent = formatTime(Math.max(timeLeft, 0));
+        updateTimerStyle();
+
+        if (timeLeft <= 0) {
+            clearInterval(timerInterval);
+            alert('Time is up!');
+            quizSubmitted = true;
+            quizForm.submit();
+        }
+    }, 1000);
+
+    document.querySelectorAll('.option-label').forEach((label) => {
+        label.addEventListener('click', () => {
+            const questionId = label.dataset.question;
+            const allLabelsForQuestion = document.querySelectorAll('.option-label[data-question="' + questionId + '"]');
+            allLabelsForQuestion.forEach((item) => item.classList.remove('list-group-item-primary'));
+            label.classList.add('list-group-item-primary');
+        });
+    });
+
+    window.onbeforeunload = function () {
+        if (!quizSubmitted) {
+            return 'Your quiz is in progress. Are you sure you want to leave?';
+        }
+    };
+
+    quizForm.addEventListener('submit', () => {
+        quizSubmitted = true;
+        window.onbeforeunload = null;
+    });
+</script>
+<style>
+    @keyframes blink {
+        50% {
+            opacity: 0;
+        }
+    }
+</style>
+{% endblock %}
